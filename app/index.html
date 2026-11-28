@@ -7,124 +7,151 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Natal Teletexto</title>
+<meta name="apple-mobile-web-app-title" content="XXX CAM">
+<title>XXX CAM</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=VT323&display=swap">
 <style>
-/* layout: tela única, câmera quadrada no centro, controles de câmera embaixo */
+/* layout: app de câmera em tela cheia. Retrato: topo / visor / controles.
+   Paisagem baixa: visor à esquerda, controles numa coluna à direita. */
 :root{
-  --k:#000; --w:#fff; --red:#eb0a0a; --yel:#fff514; --cya:#14ebff; --mag:#eb46e1; --dim:#2a2a2a;
+  --k:#000; --w:#fff; --red:#eb0a0a; --yel:#fff514; --cya:#14ebff; --dim:#2a2a2a; --veil:rgba(0,0,0,.82);
   --px:'Silkscreen','VT323',ui-monospace,monospace;
   --mono:'VT323',ui-monospace,monospace;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+  --shoot:clamp(64px,19vw,84px); --btn:clamp(46px,13vw,56px);
   color-scheme:dark;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;background:var(--k);color:var(--w);overflow:hidden;font-family:var(--mono)}
-body{display:flex;flex-direction:column;
-  padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-block:10px 6px;gap:8px;min-width:0}
-.logo{font-family:var(--px);font-size:13px;letter-spacing:.06em;display:flex;gap:6px;align-items:center}
-.logo b{background:var(--red);color:var(--yel);padding:0 5px}
-.logo i{font-style:normal;color:var(--cya)}
-.chips{display:flex;gap:5px;flex-wrap:wrap}
-.chip{font-family:var(--px);font-size:10px;background:var(--k);color:var(--w);border:2px solid var(--w);padding:5px 7px;cursor:pointer;letter-spacing:.05em}
+html,body{margin:0;height:100%;background:var(--k);color:var(--w);overflow:hidden;font-family:var(--mono);
+  overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{position:fixed;inset:0;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:100%;
+  grid-template-areas:"top" "stage" "ctrl"}
+
+.top{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(var(--st) + 8px) max(12px,var(--sr)) 8px max(12px,var(--sl))}
+.logo{font-family:var(--px);font-size:clamp(14px,4.2vw,18px);letter-spacing:.08em;display:flex;align-items:center;white-space:nowrap}
+.logo b{background:var(--red);color:var(--yel);padding:1px 6px;font-weight:400}
+.logo i{font-style:normal;color:var(--cya);padding-left:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-family:var(--px);font-size:clamp(9px,2.6vw,11px);background:var(--k);color:var(--w);border:2px solid var(--w);
+  padding:0 8px;min-height:34px;cursor:pointer;letter-spacing:.05em;white-space:nowrap}
 .chip[aria-pressed="true"]{background:var(--yel);color:var(--k);border-color:var(--yel)}
+.chip:disabled{opacity:.35;cursor:default}
 .chip:focus-visible,.btn:focus-visible{outline:2px solid var(--cya);outline-offset:2px}
 
-main{flex:1;min-height:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
-#view{image-rendering:pixelated;image-rendering:crisp-edges;max-width:100%;max-height:100%;display:block;background:#000}
-#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:22px;padding:24px}
+main{grid-area:stage;position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#view{image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#000}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font-size:22px;padding:24px}
 #msg .big{font-family:var(--px);font-size:16px;background:var(--red);color:var(--yel);padding:6px 10px}
-#msg button{font-family:var(--px);font-size:14px;background:var(--yel);color:var(--k);border:0;padding:12px 18px;cursor:pointer}
+#msg button{font-family:var(--px);font-size:14px;background:var(--yel);color:var(--k);border:0;padding:14px 20px;cursor:pointer}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
-
-#panel{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;padding-block:8px;font-size:19px}
-#panel[hidden]{display:none}
-#panel label{font-family:var(--px);font-size:10px;letter-spacing:.06em;color:var(--cya)}
-#panel output{font-variant-numeric:tabular-nums;min-width:3ch;text-align:right;color:var(--yel)}
-input[type=range]{width:100%;accent-color:var(--red);height:22px}
-
-.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-block:10px 14px}
-.btn{background:none;border:2px solid var(--w);color:var(--w);width:52px;height:52px;display:grid;place-items:center;cursor:pointer;font-family:var(--px);font-size:10px;padding:0}
-.btn svg{width:26px;height:26px;shape-rendering:crispEdges}
-#shoot{width:78px;height:78px;border:4px solid var(--w);background:var(--red);position:relative}
-#shoot::after{content:"";position:absolute;inset:8px;background:repeating-conic-gradient(var(--yel) 0 25%,var(--red) 0 50%) 0 0/8px 8px}
-#shoot:active{transform:scale(.94)}
-#thumb{justify-self:start;overflow:hidden;background:var(--dim)}
-#thumb img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-#flip{justify-self:end}
-
-#gal{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:20;display:flex;flex-direction:column;
-  padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(12px,env(safe-area-inset-left,0px))}
-#gal header{padding-block:0 10px}
-#gal .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;align-content:start}
-#gal figure{margin:0;display:flex;flex-direction:column;gap:6px}
-#gal figure img,#gal figure video{width:100%;image-rendering:pixelated;border:2px solid var(--dim);background:#000}
-#thumb video{width:100%;height:100%;object-fit:cover}
-#recbox{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+#recbox{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;z-index:3;
   font-family:var(--px);font-size:14px;background:var(--k);border:2px solid var(--red);padding:4px 10px;color:var(--w)}
 #recbox::before{content:"";width:10px;height:10px;background:var(--red);animation:blink .5s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-#recbar{position:absolute;left:0;bottom:0;height:6px;background:var(--red);width:0}
+#recbar{position:absolute;left:0;bottom:0;height:6px;background:var(--red);width:0;z-index:3}
+
+/* ajustes: folha sobre o visor */
+#panel{position:absolute;left:0;right:0;top:0;z-index:4;background:var(--veil);display:grid;grid-template-columns:auto 1fr auto;
+  gap:10px 12px;align-items:center;padding:12px max(14px,var(--sr)) 14px max(14px,var(--sl));font-size:20px}
+#panel label{font-family:var(--px);font-size:11px;letter-spacing:.06em;color:var(--cya)}
+#panel output{font-variant-numeric:tabular-nums;min-width:3ch;text-align:right;color:var(--yel)}
+#panel .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--red);height:30px}
+
+.ctrl{grid-area:ctrl;display:flex;flex-direction:column;gap:10px;align-items:stretch;
+  padding:8px max(16px,var(--sr)) calc(var(--sb) + 14px) max(16px,var(--sl))}
+.mode{display:flex;justify-content:center;gap:6px}
+.mode .chip{min-width:84px}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.btn{background:none;border:2px solid var(--w);color:var(--w);width:var(--btn);height:var(--btn);display:grid;place-items:center;cursor:pointer;padding:0}
+#shoot{width:var(--shoot);height:var(--shoot);border:4px solid var(--w);background:var(--red);position:relative}
+#shoot::after{content:"";position:absolute;inset:8px;background:repeating-conic-gradient(var(--yel) 0 25%,var(--red) 0 50%) 0 0/8px 8px}
+#shoot:active{transform:scale(.94)}
 #shoot.vid{background:var(--k)}
-#shoot.vid::after{inset:14px;background:var(--red);border-radius:50%}
-#shoot.rec::after{inset:20px;border-radius:0;background:var(--red)}
-.mode{display:flex;justify-content:center;gap:4px;padding-top:6px}
-.mode .chip{min-width:72px}
+#shoot.vid::after{inset:22%;background:var(--red);border-radius:50%}
+#shoot.rec::after{inset:30%;border-radius:0;background:var(--red)}
+#thumb{justify-self:start;overflow:hidden;background:var(--dim)}
+#thumb img,#thumb video{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+/* seletor de câmera */
+.camsel{justify-self:end;display:flex;flex-direction:column;gap:4px}
+.camsel .chip{min-height:30px;min-width:78px;font-size:clamp(9px,2.5vw,10px)}
+
+/* paisagem em celular: controles viram coluna à direita */
+@media (orientation:landscape) and (max-height:560px){
+  body{grid-template-rows:auto 1fr;grid-template-columns:1fr auto;grid-template-areas:"top ctrl" "stage ctrl"}
+  .top{padding:calc(var(--st) + 6px) 8px 6px max(12px,var(--sl))}
+  .ctrl{flex-direction:column-reverse;justify-content:center;padding:calc(var(--st) + 8px) max(12px,var(--sr)) calc(var(--sb) + 8px) 8px}
+  .mode{flex-direction:column}
+  .bar{grid-template-columns:auto;grid-template-rows:1fr auto 1fr;justify-items:center;gap:12px}
+  #thumb{justify-self:center}.camsel{justify-self:center}
+}
+
+#gal{position:fixed;inset:0;background:rgba(0,0,0,.97);z-index:20;display:flex;flex-direction:column;
+  padding:calc(var(--st) + 10px) max(12px,var(--sr)) calc(var(--sb) + 10px) max(12px,var(--sl))}
+#gal .top{padding:0 0 10px}
+#gal .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
+#gal figure{margin:0;display:flex;flex-direction:column;gap:6px}
+#gal figure img,#gal figure video{width:100%;image-rendering:pixelated;border:2px solid var(--dim);background:#000}
 #gal figure div{display:flex;gap:6px}
 #gal figure button{flex:1}
 #gal .empty{font-size:22px;color:#aaa;padding:20px 0}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo"><b>NATAL</b><i>TELETEXTO</i></div>
+<header class="top">
+  <div class="logo"><b>XXX</b><i>CAM</i></div>
   <div class="chips">
     <button class="chip" id="ratio" aria-pressed="false" title="Trocar formato">1:1</button>
-    <button class="chip" id="mirror" aria-pressed="false" title="Espelhar imagem">ESPELHO</button>
-    <button class="chip" id="freeze" aria-pressed="false" title="Congelar quadro">PAUSA</button>
     <button class="chip" id="adj" aria-pressed="false" title="Ajustes">AJUSTE</button>
   </div>
 </header>
 
-<section id="panel" hidden>
-  <label for="th">LIMIAR</label><input id="th" type="range" min="-40" max="40" value="0"><output for="th" id="thO">0</output>
-  <label for="dens">GLIFOS</label><input id="dens" type="range" min="0" max="100" value="45"><output for="dens" id="densO">45</output>
-  <label for="spd">TREMOR</label><input id="spd" type="range" min="0" max="100" value="60"><output for="spd" id="spdO">60</output>
-  <label for="inv">INVERTER</label><input id="inv" type="range" min="0" max="1" value="0" step="1"><output for="inv" id="invO">não</output>
-</section>
-
 <main>
+  <section id="panel" hidden>
+    <label for="th">LIMIAR</label><input id="th" type="range" min="-40" max="40" value="0"><output for="th" id="thO">0</output>
+    <label for="dens">GLIFOS</label><input id="dens" type="range" min="0" max="100" value="45"><output for="dens" id="densO">45</output>
+    <label for="spd">TREMOR</label><input id="spd" type="range" min="0" max="100" value="60"><output for="spd" id="spdO">60</output>
+    <label for="inv">INVERTER</label><input id="inv" type="range" min="0" max="1" value="0" step="1"><output for="inv" id="invO">não</output>
+    <div class="row">
+      <button class="chip" id="mirror" aria-pressed="false">ESPELHO</button>
+      <button class="chip" id="freeze" aria-pressed="false">PAUSA</button>
+    </div>
+  </section>
   <div id="recbox" hidden><span id="recT">60</span>s</div>
-  <canvas id="view" width="256" height="256" aria-label="Visor da câmera com efeito teletexto"></canvas>
+  <canvas id="view" width="256" height="256" aria-label="Visor da câmera com efeito"></canvas>
   <div id="msg">
     <div class="big">CÂMERA DESLIGADA</div>
-    <div id="msgTxt">Toque para ligar a câmera e enquadrar o ponto turístico.</div>
+    <div id="msgTxt">Toque para ligar a câmera.</div>
     <button id="start">LIGAR CÂMERA</button>
   </div>
   <div id="flash"></div>
   <div id="recbar"></div>
 </main>
 
-<div class="mode" role="group" aria-label="Modo">
-  <button class="chip" id="mFoto" aria-pressed="true">FOTO</button>
-  <button class="chip" id="mVid" aria-pressed="false">VÍDEO 60s</button>
-</div>
-
-<div class="bar">
-  <button class="btn" id="thumb" aria-label="Abrir fotos tiradas"></button>
-  <button class="btn" id="shoot" aria-label="Tirar foto"></button>
-  <button class="btn" id="flip" aria-label="Trocar câmera">
-    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 4h7v2h2v2h-2v2H8V8H5v4h6V8h2v6H3zM10 2h2v2h-2z"/></svg>
-  </button>
-</div>
+<footer class="ctrl">
+  <div class="mode" role="group" aria-label="Modo">
+    <button class="chip" id="mFoto" aria-pressed="true">FOTO</button>
+    <button class="chip" id="mVid" aria-pressed="false">VÍDEO 60s</button>
+  </div>
+  <div class="bar">
+    <button class="btn" id="thumb" aria-label="Abrir galeria"></button>
+    <button class="btn" id="shoot" aria-label="Tirar foto"></button>
+    <div class="camsel" role="group" aria-label="Câmera">
+      <button class="chip" id="camBack" aria-pressed="true">TRÁS</button>
+      <button class="chip" id="camFront" aria-pressed="false">FRENTE</button>
+    </div>
+  </div>
+</footer>
 
 <div id="gal" hidden>
-  <header><div class="logo"><b>GALERIA</b><i id="galN">0</i></div><button class="chip" id="galX">FECHAR</button></header>
+  <header class="top"><div class="logo"><b>GALERIA</b><i id="galN">0</i></div><button class="chip" id="galX">FECHAR</button></header>
   <div class="grid" id="galGrid"></div>
 </div>
 
@@ -186,10 +213,12 @@ function setRatio(tall){
 }
 function fit(){
   const m=document.querySelector('main').getBoundingClientRect();
-  const s=Math.min(m.width/CW,m.height/CH)||1;
+  const s=Math.min((m.width-8)/CW,(m.height-8)/CH)||1;
   view.style.width=Math.floor(CW*s)+'px'; view.style.height=Math.floor(CH*s)+'px';
 }
 addEventListener('resize',fit);
+addEventListener('orientationchange',()=>setTimeout(fit,250));
+new ResizeObserver(()=>fit()).observe(document.querySelector('main'));
 
 // ruído de valor suave e animado, para as manchas virem agrupadas
 const NS=12, noiseGrid=new Float32Array(NS*NS*2);
@@ -317,11 +346,20 @@ async function startCam(){
   if(stream) stream.getTracks().forEach(t=>t.stop());
   if(!navigator.mediaDevices?.getUserMedia){ msgTxt.textContent='Este navegador não liberou a câmera. Abra o app em https:// ou em localhost.'; return }
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:1280}}});
+    const v={width:{ideal:1280},height:{ideal:1280}};
+    try{ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...v,facingMode:{exact:facing}}}) }
+    catch(e){ if(e.name==='NotAllowedError') throw e;
+      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...v,facingMode:{ideal:facing}}}) }
     cam.srcObject=stream; await cam.play();
     // espelha a câmera frontal; webcam de notebook não informa o lado, então conta como frontal
     const fm=stream.getVideoTracks()[0]?.getSettings?.().facingMode;
     setMirror(fm ? fm==='user' : true);
+    markCam(fm||facing);
+    navigator.mediaDevices.enumerateDevices().then(ds=>{
+      const n=ds.filter(d=>d.kind==='videoinput').length;
+      $('camBack').disabled=$('camFront').disabled=n<2;
+      $('camBack').title=$('camFront').title=n<2?'Este aparelho só tem uma câmera':'';
+    }).catch(()=>{});
     msg.hidden=true; running=true;
   }catch(e){
     msg.hidden=false;
@@ -331,13 +369,16 @@ async function startCam(){
   }
 }
 document.getElementById('start').onclick=startCam;
-document.getElementById('flip').onclick=()=>{facing=facing==='environment'?'user':'environment'; startCam()};
+function markCam(f){ $('camBack').setAttribute('aria-pressed',f!=='user'); $('camFront').setAttribute('aria-pressed',f==='user') }
+function chooseCam(f){ if(rec||(facing===f&&running)) return; facing=f; markCam(f); startCam() }
+document.getElementById('camBack').onclick=()=>chooseCam('environment');
+document.getElementById('camFront').onclick=()=>chooseCam('user');
 
 // ------------------------------------------------------------ controles
 const $=id=>document.getElementById(id);
 function bindRange(id,fmt){const el=$(id),out=$(id+'O');const up=()=>{opt[id]=+el.value;out.textContent=fmt?fmt(+el.value):el.value};el.oninput=up;up()}
 bindRange('th'); bindRange('dens'); bindRange('spd'); bindRange('inv',v=>v?'sim':'não');
-$('adj').onclick=e=>{const p=$('panel');p.hidden=!p.hidden;e.currentTarget.setAttribute('aria-pressed',!p.hidden);requestAnimationFrame(fit)};
+$('adj').onclick=e=>{const p=$('panel');p.hidden=!p.hidden;e.currentTarget.setAttribute('aria-pressed',!p.hidden)};
 function setMirror(v){ mirror=v; $('mirror').setAttribute('aria-pressed',v) }
 $('mirror').onclick=()=>setMirror(!mirror);
 $('freeze').onclick=e=>{frozen=!frozen;e.currentTarget.setAttribute('aria-pressed',frozen)};
@@ -393,7 +434,7 @@ async function startRec(){
     mr.start(1000);
   }else{ alertBox('Este navegador não grava vídeo.'); return }
   $('shoot').classList.add('rec'); $('recbox').hidden=false;
-  $('mFoto').disabled=$('mVid').disabled=$('flip').disabled=true;
+  $('mFoto').disabled=$('mVid').disabled=$('camBack').disabled=$('camFront').disabled=true;
   tickRec();
 }
 // alimenta o codificador numa linha do tempo fixa de 30 qps
@@ -437,10 +478,10 @@ async function stopRec(){
     }catch(e){ alertBox('Falha ao salvar o vídeo ('+(e.message||e)+').') }
     $('recbox').hidden=true;
   }
-  $('mFoto').disabled=$('mVid').disabled=$('flip').disabled=false;
+  $('mFoto').disabled=$('mVid').disabled=$('camBack').disabled=$('camFront').disabled=false;
 }
 function alertBox(t){ msg.hidden=false; msgTxt.textContent=t; setTimeout(()=>{ if(running) msg.hidden=true },2500) }
-const stamp=()=>'natal_teletexto_'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+const stamp=()=>'xxxcam_'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
 function setThumb(s){
   const th=$('thumb'); th.innerHTML='';
   if(!s) return;
@@ -468,7 +509,7 @@ addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();shoot()}}
 
 async function saveShot(s){
   const file=new File([s.blob],s.name,{type:s.blob.type||'image/png'});
-  if(navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file],title:'Natal Teletexto'}); return }catch(e){ if(e.name==='AbortError') return } }
+  if(navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file],title:'XXX CAM'}); return }catch(e){ if(e.name==='AbortError') return } }
   const a=document.createElement('a'); a.href=s.url; a.download=s.name; document.body.appendChild(a); a.click(); a.remove();
 }
 function openGal(){

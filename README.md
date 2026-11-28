@@ -1,4 +1,4 @@
-# Natal Teletexto
+# XXX CAM
 
 Câmera ao vivo com efeito teletexto glitch (base 1-bit + glifos, caveirinhas e xadrez tremendo) para fotografar os pontos turísticos de Natal-RN.
 
