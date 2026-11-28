@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Natal Teletexto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=VT323&display=swap">
+<style>
+/* layout: tela única, câmera quadrada no centro, controles de câmera embaixo */
+:root{
+  --k:#000; --w:#fff; --red:#eb0a0a; --yel:#fff514; --cya:#14ebff; --mag:#eb46e1; --dim:#2a2a2a;
+  --px:'Silkscreen','VT323',ui-monospace,monospace;
+  --mono:'VT323',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--k);color:var(--w);overflow:hidden;font-family:var(--mono)}
+body{display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-block:10px 6px;gap:8px;min-width:0}
+.logo{font-family:var(--px);font-size:13px;letter-spacing:.06em;display:flex;gap:6px;align-items:center}
+.logo b{background:var(--red);color:var(--yel);padding:0 5px}
+.logo i{font-style:normal;color:var(--cya)}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font-family:var(--px);font-size:10px;background:var(--k);color:var(--w);border:2px solid var(--w);padding:5px 7px;cursor:pointer;letter-spacing:.05em}
+.chip[aria-pressed="true"]{background:var(--yel);color:var(--k);border-color:var(--yel)}
+.chip:focus-visible,.btn:focus-visible{outline:2px solid var(--cya);outline-offset:2px}
+
+main{flex:1;min-height:0;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+#view{image-rendering:pixelated;image-rendering:crisp-edges;max-width:100%;max-height:100%;display:block;background:#000}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:22px;padding:24px}
+#msg .big{font-family:var(--px);font-size:16px;background:var(--red);color:var(--yel);padding:6px 10px}
+#msg button{font-family:var(--px);font-size:14px;background:var(--yel);color:var(--k);border:0;padding:12px 18px;cursor:pointer}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+
+#panel{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;padding-block:8px;font-size:19px}
+#panel[hidden]{display:none}
+#panel label{font-family:var(--px);font-size:10px;letter-spacing:.06em;color:var(--cya)}
+#panel output{font-variant-numeric:tabular-nums;min-width:3ch;text-align:right;color:var(--yel)}
+input[type=range]{width:100%;accent-color:var(--red);height:22px}
+
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-block:10px 14px}
+.btn{background:none;border:2px solid var(--w);color:var(--w);width:52px;height:52px;display:grid;place-items:center;cursor:pointer;font-family:var(--px);font-size:10px;padding:0}
+.btn svg{width:26px;height:26px;shape-rendering:crispEdges}
+#shoot{width:78px;height:78px;border:4px solid var(--w);background:var(--red);position:relative}
+#shoot::after{content:"";position:absolute;inset:8px;background:repeating-conic-gradient(var(--yel) 0 25%,var(--red) 0 50%) 0 0/8px 8px}
+#shoot:active{transform:scale(.94)}
+#thumb{justify-self:start;overflow:hidden;background:var(--dim)}
+#thumb img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+#flip{justify-self:end}
+
+#gal{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:20;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(12px,env(safe-area-inset-left,0px))}
+#gal header{padding-block:0 10px}
+#gal .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;align-content:start}
+#gal figure{margin:0;display:flex;flex-direction:column;gap:6px}
+#gal figure img,#gal figure video{width:100%;image-rendering:pixelated;border:2px solid var(--dim);background:#000}
+#thumb video{width:100%;height:100%;object-fit:cover}
+#recbox{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+  font-family:var(--px);font-size:14px;background:var(--k);border:2px solid var(--red);padding:4px 10px;color:var(--w)}
+#recbox::before{content:"";width:10px;height:10px;background:var(--red);animation:blink .5s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#recbar{position:absolute;left:0;bottom:0;height:6px;background:var(--red);width:0}
+#shoot.vid{background:var(--k)}
+#shoot.vid::after{inset:14px;background:var(--red);border-radius:50%}
+#shoot.rec::after{inset:20px;border-radius:0;background:var(--red)}
+.mode{display:flex;justify-content:center;gap:4px;padding-top:6px}
+.mode .chip{min-width:72px}
+#gal figure div{display:flex;gap:6px}
+#gal figure button{flex:1}
+#gal .empty{font-size:22px;color:#aaa;padding:20px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>NATAL</b><i>TELETEXTO</i></div>
+  <div class="chips">
+    <button class="chip" id="ratio" aria-pressed="false" title="Trocar formato">1:1</button>
+    <button class="chip" id="mirror" aria-pressed="false" title="Espelhar imagem">ESPELHO</button>
+    <button class="chip" id="freeze" aria-pressed="false" title="Congelar quadro">PAUSA</button>
+    <button class="chip" id="adj" aria-pressed="false" title="Ajustes">AJUSTE</button>
+  </div>
+</header>
+
+<section id="panel" hidden>
+  <label for="th">LIMIAR</label><input id="th" type="range" min="-40" max="40" value="0"><output for="th" id="thO">0</output>
+  <label for="dens">GLIFOS</label><input id="dens" type="range" min="0" max="100" value="45"><output for="dens" id="densO">45</output>
+  <label for="spd">TREMOR</label><input id="spd" type="range" min="0" max="100" value="60"><output for="spd" id="spdO">60</output>
+  <label for="inv">INVERTER</label><input id="inv" type="range" min="0" max="1" value="0" step="1"><output for="inv" id="invO">não</output>
+</section>
+
+<main>
+  <div id="recbox" hidden><span id="recT">60</span>s</div>
+  <canvas id="view" width="256" height="256" aria-label="Visor da câmera com efeito teletexto"></canvas>
+  <div id="msg">
+    <div class="big">CÂMERA DESLIGADA</div>
+    <div id="msgTxt">Toque para ligar a câmera e enquadrar o ponto turístico.</div>
+    <button id="start">LIGAR CÂMERA</button>
+  </div>
+  <div id="flash"></div>
+  <div id="recbar"></div>
+</main>
+
+<div class="mode" role="group" aria-label="Modo">
+  <button class="chip" id="mFoto" aria-pressed="true">FOTO</button>
+  <button class="chip" id="mVid" aria-pressed="false">VÍDEO 60s</button>
+</div>
+
+<div class="bar">
+  <button class="btn" id="thumb" aria-label="Abrir fotos tiradas"></button>
+  <button class="btn" id="shoot" aria-label="Tirar foto"></button>
+  <button class="btn" id="flip" aria-label="Trocar câmera">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 4h7v2h2v2h-2v2H8V8H5v4h6V8h2v6H3zM10 2h2v2h-2z"/></svg>
+  </button>
+</div>
+
+<div id="gal" hidden>
+  <header><div class="logo"><b>GALERIA</b><i id="galN">0</i></div><button class="chip" id="galX">FECHAR</button></header>
+  <div class="grid" id="galGrid"></div>
+</div>
+
+<video id="cam" playsinline muted autoplay hidden></video>
+<script src="vendor/mp4-muxer.min.js"></script>
+
+<script>
+'use strict';
+// ------------------------------------------------------------ paleta (ABGR p/ Uint32 little-endian)
+const rgb=(r,g,b)=>(255<<24)|(b<<16)|(g<<8)|r;
+const K=rgb(0,0,0), WH=rgb(255,255,255), RED=rgb(235,10,10), DRED=rgb(175,22,22), YEL=rgb(255,245,20),
+      CYA=rgb(20,235,255), MAG=rgb(235,70,225), PINK=rgb(225,120,220), BLU=rgb(40,40,235), GRN=rgb(40,210,60);
+const WARM=[RED,RED,YEL,YEL,DRED,WH], COOL=[CYA,MAG,PINK,BLU,WH];
+
+// ------------------------------------------------------------ glifos 8x8 (mesmos do gerador)
+const G={
+ skull:["..####..",".######.","##.##.##","##.##.##","########",".##..##.","..####..","..#..#.."],
+ X:["#......#",".#....#.","..#..#..","...##...","...##...","..#..#..",".#....#.","#......#"],
+ Y:["........",".#...#..",".#...#..","..###...","...#....","...#....","...#....","........"],
+ Z:["........",".#####..","....#...","...#....","..#.....",".#####..","........","........"],
+ C:["........",".####...",".#......",".#......",".#......",".####...","........","........"],
+ hash:["........",".#..#...","######..",".#..#...","######..",".#..#...","........","........"],
+ arrow:["........","........",".....#..","######..",".....#..","........","........","........"],
+ plus:["........","...#....","...#....",".#####..","...#....","...#....","........","........"],
+ box:["........",".##.##..",".##.##..","........",".##.##..",".##.##..","........","........"],
+ slash:["......#.",".....#..","....#...","...#....","..#.....",".#......","#.......","........"],
+ bslash:["#.......",".#......","..#.....","...#....","....#...",".....#..","......#.","........"],
+ paren:["...##...","..#.....",".#......",".#......",".#......","..#.....","...##...","........"],
+ ell:["........",".#......",".#......",".#......",".#......",".####...","........","........"],
+ dia:["...#....","..###...",".#####..","#######.",".#####..","..###...","...#....","........"],
+ sun:["...#....","#..#..#.",".#####..","#######.",".#####..","#..#..#.","...#....","........"],
+ wave:["........","........",".##...##","#..#.#..","....#...","........","........","........"],
+ star:["...#....","...#....","#######.",".#####..","..#.#...",".#...#..","........","........"],
+ fish:["........","..###..#",".#####.#","#.######",".#####.#","..###..#","........","........"],
+ caju:["...##...","..#.....",".#####..","#######.","#######.",".#####..","..###...","........"],
+};
+const GL={}; for(const k in G){GL[k]=G[k].map(r=>[...r].map(c=>c==='#'))}
+const SMALL=['X','Y','Z','C','hash','arrow','plus','slash','bslash','paren','ell','box','skull'];
+const LOCAL=['sun','wave','fish','star','caju','dia','skull'];
+
+// ------------------------------------------------------------ estado
+// buffer em "células" de 4px: base 1-bit = 2x2 células (pixel de 8px), bloco = 8x8 células (32px)
+let CW=256, CH=256;                 // células do buffer (1:1). 9:16 → 144x256
+const view=document.getElementById('view'), vctx=view.getContext('2d');
+const cam=document.getElementById('cam');
+const small=document.createElement('canvas'), sctx=small.getContext('2d',{willReadFrequently:true});
+let img, buf, tiles=[], stream=null, facing='environment', running=false, frozen=false, mirror=false;
+const opt={th:0,dens:45,spd:60,inv:0};
+let rnd=Math.random;
+
+function setRatio(tall){
+  CW=tall?144:256; CH=256;
+  view.width=CW; view.height=CH;
+  small.width=CW/2; small.height=CH/2;
+  img=vctx.createImageData(CW,CH); buf=new Uint32Array(img.data.buffer);
+  const tx=CW/8, ty=CH/8; tiles=[];
+  for(let i=0;i<tx*ty;i++) tiles.push({seed:rnd(),next:0,dust:rnd(),on:0});
+  fit();
+}
+function fit(){
+  const m=document.querySelector('main').getBoundingClientRect();
+  const s=Math.min(m.width/CW,m.height/CH)||1;
+  view.style.width=Math.floor(CW*s)+'px'; view.style.height=Math.floor(CH*s)+'px';
+}
+addEventListener('resize',fit);
+
+// ruído de valor suave e animado, para as manchas virem agrupadas
+const NS=12, noiseGrid=new Float32Array(NS*NS*2);
+for(let i=0;i<noiseGrid.length;i++) noiseGrid[i]=rnd();
+function vnoise(x,y,t){ // x,y em 0..1
+  const gx=x*(NS-1), gy=y*(NS-1), ix=Math.floor(gx), iy=Math.floor(gy), fx=gx-ix, fy=gy-iy;
+  const ph=t, a=(i,j)=>{const k=(Math.min(iy+j,NS-1)*NS+Math.min(ix+i,NS-1));
+    return .5+.5*Math.sin(noiseGrid[k]*6.283+ph*(.6+noiseGrid[k+NS*NS]))};
+  const sx=fx*fx*(3-2*fx), sy=fy*fy*(3-2*fy);
+  return (a(0,0)*(1-sx)+a(1,0)*sx)*(1-sy)+(a(0,1)*(1-sx)+a(1,1)*sx)*sy;
+}
+
+// gerador pseudoaleatório determinístico por bloco (aparência estável entre trocas)
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
+
+// ------------------------------------------------------------ desenho no buffer
+function fillCell(x,y,c){ if(x>=0&&y>=0&&x<CW&&y<CH) buf[y*CW+x]=c }
+function tileRect(x0,y0,c){ for(let y=0;y<8;y++){const o=(y0+y)*CW+x0; for(let x=0;x<8;x++) buf[o+x]=c} }
+function glyph(x0,y0,g,fg,bg){
+  for(let y=0;y<8;y++){const row=g[y]; for(let x=0;x<8;x++){
+    if(row[x]) fillCell(x0+x,y0+y,fg); else if(bg!==undefined) fillCell(x0+x,y0+y,bg) }}
+}
+
+function drawTile(tx,ty,t,pal,phase){
+  const r=mulberry((t.seed*4294967296)>>>0);
+  let x0=tx*8, y0=ty*8;
+  // tremor pixel a pixel: o bloco escorrega 1 célula às vezes
+  if(r()<.25*opt.spd/100){ x0+=Math.round(rnd()*2-1); y0+=Math.round(rnd()*2-1) }
+  let c1=pick(r,pal), c2=pick(r,[K,K,WH,pick(r,pal)]); if(c2===c1) c2=K;
+  const k=r();
+  if(k<.26){ // xadrez animado
+    const st=r()<.7?1:2;
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++) fillCell(x0+x,y0+y,((((x/st)|0)+((y/st)|0)+phase)&1)?c1:c2);
+  }else if(k<.38){ tileRect(x0,y0,c1) }
+  else if(k<.45){ for(let y=0;y<8;y++)for(let x=0;x<8;x++) fillCell(x0+x,y0+y,((x+y+phase*2)>>1)&1?c1:c2) }
+  else if(k<.53){ const d=r()<.5; for(let y=0;y<8;y++)for(let x=0;x<8;x++) fillCell(x0+x,y0+y,(d?x>y:x+y<8)?c1:c2) }
+  else if(k<.70){ glyph(x0,y0,GL[pick(r,LOCAL)],c1,c2) }
+  else if(k<.78){ glyph(x0,y0,GL.skull,pal===WARM?YEL:WH,pick(r,[RED,K,BLU])) }
+  else { glyph(x0,y0,GL[pick(r,SMALL)],c1,c2) }
+}
+
+// ------------------------------------------------------------ quadro
+let last=0, frame=0, eyes=[];
+function render(now){
+  requestAnimationFrame(render);
+  if(!running) return;
+  // ~24 quadros/s no máximo: rápido mas legível
+  const minDt=1000/Math.max(rec?15:0,8+opt.spd*0.16);
+  if(now-last<minDt) return;
+  last=now; frame++;
+  if(!frozen) grab();
+  compose(now);
+  vctx.putImageData(img,0,0);
+  if(rec) rec.ctx.drawImage(view,0,0,rec.cv.width,rec.cv.height);
+}
+
+let lum=null; // luminância da base (CW/2 x CH/2)
+function grab(){
+  const vw=cam.videoWidth, vh=cam.videoHeight; if(!vw) return;
+  const want=CW/CH; let sw=vw, sh=vh;
+  if(vw/vh>want) sw=vh*want; else sh=vw/want;
+  sctx.save();
+  if(mirror){ sctx.translate(small.width,0); sctx.scale(-1,1) } // câmera frontal: espelha
+  sctx.drawImage(cam,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,small.width,small.height);
+  sctx.restore();
+  const d=sctx.getImageData(0,0,small.width,small.height).data;
+  const n=small.width*small.height;
+  if(!lum||lum.length!==n) lum=new Float32Array(n);
+  // contraste automático pelos percentis 5/95
+  const hist=new Uint32Array(256);
+  for(let i=0,j=0;i<n;i++,j+=4){const v=(d[j]*.3+d[j+1]*.59+d[j+2]*.11)|0; lum[i]=v; hist[v]++}
+  let acc=0, lo=0, hi=255;
+  for(let v=0;v<256;v++){acc+=hist[v]; if(acc>n*.05){lo=v;break}}
+  acc=0; for(let v=255;v>=0;v--){acc+=hist[v]; if(acc>n*.05){hi=v;break}}
+  const sc=1/Math.max(20,hi-lo);
+  for(let i=0;i<n;i++) lum[i]=Math.min(1,Math.max(0,(lum[i]-lo)*sc));
+}
+
+function compose(now){
+  if(!lum) return;
+  const bw=CW/2, bh=CH/2, tx=CW/8, ty=CH/8, t=now/1000;
+  const jitter=.18*(opt.spd/100)+.04, thr=.5-opt.th/100;
+  // 1) base 1-bit com borda mastigada (ruído novo a cada quadro = tremor)
+  const white=new Uint8Array(bw*bh);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){
+    const i=y*bw+x; let w=lum[i]>thr+(rnd()-.5)*jitter; if(opt.inv) w=!w; white[i]=w;
+    const c=w?WH:K, o=(y*2)*CW+x*2; buf[o]=c;buf[o+1]=c;buf[o+CW]=c;buf[o+CW+1]=c;
+  }
+  // 2) blocos
+  const dens=opt.dens/100, phase=frame&1, rate=.25+opt.spd/40;
+  for(let j=0;j<ty;j++)for(let i=0;i<tx;i++){
+    const tile=tiles[j*tx+i];
+    let wsum=0, lsum=0;
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){const k=(j*4+y)*bw+i*4+x; wsum+=white[k]; lsum+=lum[k]}
+    const wb=wsum/16, lb=lsum/16, edge=1-Math.abs(wb-.5)*2;
+    const u=(i+.5)/tx, v=(j+.5)/ty;
+    if(now>tile.next){ tile.seed=rnd(); tile.dust=rnd(); tile.next=now+(120+rnd()*900)/rate }
+    // manchas: ruído agrupado + borda + bordas da tela (como na 01)
+    const nz=vnoise(u,v,t*.5);
+    const frame01=Math.max(0,1-Math.min(u,1-u,v,1-v)*4.5);
+    const score=nz*.75+edge*.45+frame01*.35-(wb>.85?.5:0);
+    if(score>1.45-dens*.9){
+      const pal=(v>.62||lb>.85)?(nz>.25?WARM:COOL):(v<.38?(nz>.75?WARM:COOL):(nz>.5?WARM:COOL));
+      drawTile(i,j,tile,pal,phase);
+    }else if(wb<.15 && tile.dust<.10+dens*.08){
+      const r=mulberry((tile.seed*1e9)>>>0);
+      glyph(i*8,j*8,GL[pick(r,SMALL)],r()<.85?DRED:pick(r,[RED,BLU,MAG]));
+    }
+  }
+  // 3) pontinhos coloridos
+  const dots=Math.floor(40+dens*60);
+  for(let n=0;n<dots;n++){const x=(rnd()*CW)|0, y=(rnd()*CH)|0; if(buf[y*CW+x]===K) buf[y*CW+x]=pick(rnd,[GRN,GRN,YEL,BLU,MAG,RED,CYA])}
+  // 4) "olhos": quadrados vermelhos no branco, trocam de lugar de tempos em tempos
+  if(frame%30===0||!eyes.length){
+    eyes=[]; for(let n=0;n<40&&eyes.length<3;n++){const x=(rnd()*(bw-4))|0, y=(rnd()*(bh-4))|0;
+      if(white[y*bw+x]&&white[(y+2)*bw+x+2]) eyes.push([x*2,y*2,rnd()<.7?RED:K])}
+  }
+  for(const [x,y,c] of eyes) for(let a=0;a<6;a++)for(let b=0;b<6;b++) fillCell(x+a,y+b,c);
+}
+
+// ------------------------------------------------------------ câmera
+const msg=document.getElementById('msg'), msgTxt=document.getElementById('msgTxt');
+async function startCam(){
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(!navigator.mediaDevices?.getUserMedia){ msgTxt.textContent='Este navegador não liberou a câmera. Abra o app em https:// ou em localhost.'; return }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:1280}}});
+    cam.srcObject=stream; await cam.play();
+    // espelha a câmera frontal; webcam de notebook não informa o lado, então conta como frontal
+    const fm=stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+    setMirror(fm ? fm==='user' : true);
+    msg.hidden=true; running=true;
+  }catch(e){
+    msg.hidden=false;
+    msgTxt.textContent=e.name==='NotAllowedError'
+      ?'A câmera foi bloqueada. Libere o acesso nas permissões do navegador e toque de novo.'
+      :'Não achei câmera disponível ('+e.name+').';
+  }
+}
+document.getElementById('start').onclick=startCam;
+document.getElementById('flip').onclick=()=>{facing=facing==='environment'?'user':'environment'; startCam()};
+
+// ------------------------------------------------------------ controles
+const $=id=>document.getElementById(id);
+function bindRange(id,fmt){const el=$(id),out=$(id+'O');const up=()=>{opt[id]=+el.value;out.textContent=fmt?fmt(+el.value):el.value};el.oninput=up;up()}
+bindRange('th'); bindRange('dens'); bindRange('spd'); bindRange('inv',v=>v?'sim':'não');
+$('adj').onclick=e=>{const p=$('panel');p.hidden=!p.hidden;e.currentTarget.setAttribute('aria-pressed',!p.hidden);requestAnimationFrame(fit)};
+function setMirror(v){ mirror=v; $('mirror').setAttribute('aria-pressed',v) }
+$('mirror').onclick=()=>setMirror(!mirror);
+$('freeze').onclick=e=>{frozen=!frozen;e.currentTarget.setAttribute('aria-pressed',frozen)};
+$('ratio').onclick=e=>{const tall=e.currentTarget.textContent==='1:1';e.currentTarget.textContent=tall?'9:16':'1:1';setRatio(tall)};
+
+// ------------------------------------------------------------ modo foto / vídeo
+let mode='foto', rec=null;
+const ratioBtn=document.getElementById('ratio');
+function setMode(m){
+  if(rec) return;
+  mode=m; $('mFoto').setAttribute('aria-pressed',m==='foto'); $('mVid').setAttribute('aria-pressed',m==='video');
+  $('shoot').classList.toggle('vid',m==='video');
+  $('shoot').setAttribute('aria-label',m==='video'?'Gravar vídeo de até 60 segundos':'Tirar foto');
+  if(m==='video' && ratioBtn.textContent==='1:1'){ ratioBtn.textContent='9:16'; setRatio(true) }  // vídeo sempre em 9:16
+  ratioBtn.disabled=m==='video'; ratioBtn.style.opacity=m==='video'?.4:1;
+}
+$('mFoto').onclick=()=>setMode('foto'); $('mVid').onclick=()=>setMode('video');
+
+const REC_S=60;
+function pickMime(){
+  const c=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  return c.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+}
+// Gravação: WebCodecs + mp4-muxer gera MP4 com duração correta no cabeçalho
+// (o MediaRecorder salva MP4 fragmentado sem duração e o Instagram mostra 0:00).
+const FPS=30, VW=720, VH=1280;
+async function pickAvc(){
+  if(!window.VideoEncoder||!window.Mp4Muxer) return null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42002a','avc1.42001f']){
+    const cfg={codec,width:VW,height:VH,bitrate:8e6,framerate:FPS,avc:{format:'avc'}};
+    try{ if((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg }catch(e){}
+  }
+  return null;
+}
+async function startRec(){
+  const cv=document.createElement('canvas'); cv.width=VW; cv.height=VH;    // 9:16, pixel 5x nítido
+  const ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false; ctx.drawImage(view,0,0,VW,VH);
+  const cfg=await pickAvc();
+  if(cfg){
+    const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:VW,height:VH,frameRate:FPS},fastStart:'in-memory',firstTimestampBehavior:'offset'});
+    let failed=null;
+    const enc=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>{failed=e}});
+    enc.configure(cfg);
+    rec={cv,ctx,t0:performance.now(),kind:'wc',muxer,enc,n:0,get failed(){return failed}};
+    feedRec();
+  }else if(window.MediaRecorder){
+    const mime=pickMime(), chunks=[];
+    const mr=new MediaRecorder(cv.captureStream(FPS),{mimeType:mime||undefined,videoBitsPerSecond:8e6});
+    mr.ondataavailable=e=>{if(e.data.size) chunks.push(e.data)};
+    mr.onstop=()=>{const type=mr.mimeType||mime||'video/webm';
+      addVideo(new Blob(chunks,{type}),type.includes('mp4')?'mp4':'webm')};
+    rec={cv,ctx,t0:performance.now(),kind:'mr',mr};
+    mr.start(1000);
+  }else{ alertBox('Este navegador não grava vídeo.'); return }
+  $('shoot').classList.add('rec'); $('recbox').hidden=false;
+  $('mFoto').disabled=$('mVid').disabled=$('flip').disabled=true;
+  tickRec();
+}
+// alimenta o codificador numa linha do tempo fixa de 30 qps
+function feedRec(){
+  const r=rec; if(!r||r.kind!=='wc') return;
+  const due=Math.min(Math.floor((performance.now()-r.t0)/1000*FPS), REC_S*FPS);
+  if(r.n<due){
+    if(r.enc.encodeQueueSize<6){
+      const f=new VideoFrame(r.cv,{timestamp:Math.round(r.n*1e6/FPS),duration:Math.round(1e6/FPS)});
+      r.enc.encode(f,{keyFrame:r.n%FPS===0}); f.close();
+    }
+    r.n=due; // se atrasar, pula quadros mas mantém o tempo real
+  }
+  requestAnimationFrame(feedRec);
+}
+function addVideo(blob,ext){
+  shots.unshift({blob,url:URL.createObjectURL(blob),name:stamp()+'.'+ext,video:true});
+  setThumb(shots[0]);
+}
+function tickRec(){
+  if(!rec) return;
+  const el=(performance.now()-rec.t0)/1000;
+  $('recT').textContent=Math.max(0,Math.ceil(REC_S-el));
+  $('recbar').style.width=Math.min(100,el/REC_S*100)+'%';
+  if(el>=REC_S) return stopRec();
+  setTimeout(tickRec,100);
+}
+async function stopRec(){
+  const r=rec; if(!r) return;
+  rec=null;
+  $('shoot').classList.remove('rec'); $('recbox').hidden=true; $('recbar').style.width='0';
+  if(navigator.vibrate) navigator.vibrate([30,60,30]);
+  if(r.kind==='mr') r.mr.stop();
+  else{
+    $('recT').textContent='salvando'; $('recbox').hidden=false;
+    try{
+      await r.enc.flush(); r.enc.close();
+      if(r.failed) throw r.failed;
+      r.muxer.finalize();
+      addVideo(new Blob([r.muxer.target.buffer],{type:'video/mp4'}),'mp4');
+    }catch(e){ alertBox('Falha ao salvar o vídeo ('+(e.message||e)+').') }
+    $('recbox').hidden=true;
+  }
+  $('mFoto').disabled=$('mVid').disabled=$('flip').disabled=false;
+}
+function alertBox(t){ msg.hidden=false; msgTxt.textContent=t; setTimeout(()=>{ if(running) msg.hidden=true },2500) }
+const stamp=()=>'natal_teletexto_'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+function setThumb(s){
+  const th=$('thumb'); th.innerHTML='';
+  if(!s) return;
+  const el=s.video?Object.assign(document.createElement('video'),{src:s.url,muted:true,loop:true,autoplay:true,playsInline:true}):Object.assign(new Image(),{src:s.url,alt:'Última foto'});
+  th.appendChild(el);
+}
+
+// ------------------------------------------------------------ foto
+const shots=[];
+async function shoot(){
+  if(!running) return startCam();
+  if(mode==='video'){ return rec?stopRec():startRec() }
+  const out=document.createElement('canvas'); out.width=CW*4; out.height=CH*4; // 1024x1024 ou 576x1024
+  const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(view,0,0,out.width,out.height);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));
+  const url=URL.createObjectURL(blob);
+  const name=stamp()+'.png';
+  shots.unshift({blob,url,name});
+  const f=$('flash'); f.style.transition='none'; f.style.opacity=.85; requestAnimationFrame(()=>{f.style.transition='opacity .25s'; f.style.opacity=0});
+  if(navigator.vibrate) navigator.vibrate(30);
+  setThumb(shots[0]);
+}
+$('shoot').onclick=shoot;
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();shoot()}});
+
+async function saveShot(s){
+  const file=new File([s.blob],s.name,{type:s.blob.type||'image/png'});
+  if(navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file],title:'Natal Teletexto'}); return }catch(e){ if(e.name==='AbortError') return } }
+  const a=document.createElement('a'); a.href=s.url; a.download=s.name; document.body.appendChild(a); a.click(); a.remove();
+}
+function openGal(){
+  const g=$('galGrid'); g.innerHTML=''; $('galN').textContent=shots.length;
+  if(!shots.length){const p=document.createElement('div');p.className='empty';p.textContent='Nada aqui ainda. Toque no botão vermelho para tirar uma foto ou gravar um vídeo.';g.appendChild(p)}
+  shots.forEach((s,idx)=>{
+    const fig=document.createElement('figure');
+    const im=s.video?Object.assign(document.createElement('video'),{src:s.url,muted:true,loop:true,autoplay:true,playsInline:true,controls:true}):Object.assign(new Image(),{src:s.url,alt:'Foto '+(shots.length-idx)});
+    const row=document.createElement('div');
+    const sv=document.createElement('button'); sv.className='chip'; sv.textContent='SALVAR'; sv.onclick=()=>saveShot(s);
+    const del=document.createElement('button'); del.className='chip'; del.textContent='APAGAR';
+    del.onclick=()=>{URL.revokeObjectURL(s.url); shots.splice(shots.indexOf(s),1); setThumb(shots[0]); openGal()};
+    row.append(sv,del); fig.append(im,row); g.appendChild(fig);
+  });
+  $('gal').hidden=false;
+}
+$('thumb').onclick=openGal; $('galX').onclick=()=>$('gal').hidden=true;
+
+// ------------------------------------------------------------ início
+setRatio(false);
+requestAnimationFrame(render);
+// tenta ligar direto (em desktop/PWA instalado costuma já ter permissão)
+if(location.search.includes('auto')) startCam();
+else navigator.permissions?.query({name:'camera'}).then(p=>{if(p.state==='granted') startCam()}).catch(()=>{});
+</script>
+</body>
+</html>
